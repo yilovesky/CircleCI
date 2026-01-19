@@ -1,0 +1,39 @@
+version: 2.1
+
+jobs:
+  run_nz_agent:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small
+    steps:
+      - run:
+          name: "安装并启动哪吒 Agent"
+          no_output_timeout: 5h
+          command: |
+            # 下载官方脚本并直接运行
+            # 使用环境变量防止密钥泄露
+            curl -L https://raw.githubusercontent.com/naiba/nezha/master/script/install.sh -o nezha.sh && chmod +x nezha.sh
+            
+            echo "正在连接到面板: $NZ_SERVER ..."
+            ./nezha.sh install_agent $NZ_SERVER $NZ_KEY --tls
+            
+            # 保持进程活跃，防止任务结束
+            echo "Agent 已上线，正在持续监控中..."
+            while true; do
+              sleep 600
+              echo "心跳检测: $(date)"
+            done
+
+workflows:
+  version: 2
+  # 每 4 小时循环启动一次，确保 Agent 长期在线
+  circleci_nz_agent:
+    jobs:
+      - run_nz_agent
+    triggers:
+      - schedule:
+          cron: "0 0,4,8,12,16,20 * * *"
+          filters:
+            branches:
+              only:
+                - main
